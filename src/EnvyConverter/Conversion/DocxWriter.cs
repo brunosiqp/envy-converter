@@ -96,6 +96,34 @@ public static class DocxWriter
         main.Document.Save();
     }
 
+    /// <summary>Imagens em páginas A4 (margem de 2 cm), cada uma numa página, ajustadas sem distorcer.</summary>
+    public static void WriteFittedImages(IReadOnlyList<(byte[] Data, bool IsPng, int Width, int Height)> images, string path)
+    {
+        using var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
+        var main = doc.AddMainDocumentPart();
+        var body = new Body();
+        main.Document = new Document(body);
+
+        const double pageW = 595.3, pageH = 841.9, margin = 56.7;
+        double maxW = pageW - 2 * margin, maxH = pageH - 2 * margin - 14; // folga para a linha do parágrafo
+
+        for (int i = 0; i < images.Count; i++)
+        {
+            var (data, isPng, width, height) = images[i];
+            double scale = Math.Min(1, Math.Min(maxW / (width * 0.75), maxH / (height * 0.75)));
+            double w = width * 0.75 * scale, h = height * 0.75 * scale; // pixels a 96 dpi → pontos
+            var paragraph = ImageParagraph(main, data, isPng, w, h, (uint)(i + 1), 0);
+            paragraph.ParagraphProperties!.Append(new Justification { Val = JustificationValues.Center });
+            if (i > 0) paragraph.ParagraphProperties!.PrependChild(new PageBreakBefore());
+            body.Append(paragraph);
+        }
+
+        body.Append(new SectionProperties(
+            new PageSize { Width = Twips(pageW), Height = Twips(pageH) },
+            new PageMargin { Top = (int)Twips(margin), Bottom = (int)Twips(margin), Left = Twips(margin), Right = Twips(margin), Header = 567, Footer = 567, Gutter = 0 }));
+        main.Document.Save();
+    }
+
     private static Paragraph TextToParagraph(TextParagraph block)
     {
         // A ordem dos elementos em <w:pPr> é exigida pelo esquema: spacing, ind, jc.
