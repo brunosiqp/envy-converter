@@ -1,0 +1,3 @@
+total 16
+-rwxrwx--- 1 u0_a179 media_rw 1581 2026-11-28 10:27 amostra.docx
+-rwxrwx--- 1 u0_a179 media_rw 1070 2026-11-28 10:28 amostra.webp
