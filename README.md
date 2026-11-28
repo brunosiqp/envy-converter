@@ -32,7 +32,9 @@ O **Envy Converter** é um programa simples, com interface moderna em tema escur
 - **PDF → DOCX** editável (texto, negrito, itálico, fontes, tamanhos, recuos, alinhamento e imagens)
 - **PDF → DOCX fiel** (cada página vira uma imagem: idêntico ao PDF, mas o texto não é editável)
 - **PDF → DOC, RTF, ODT, HTML e TXT**
-- **PDF → PNG ou JPG** (uma imagem por página, em 200 dpi)
+- **PDF → imagens** PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF ou TIFF (uma imagem por página, em 200 dpi)
+- **Imagem → imagem** entre PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF e TIFF (também lê HEIC/HEIF, ICO e AVIF)
+- **Imagens → PDF ou DOCX**, uma por arquivo ou **todas juntas num arquivo só** (ótimo para fotos de documentos)
 - **DOCX, DOC, RTF, ODT, TXT, HTML → PDF** (e entre si)
 
 | Sistema | Download | Observação |
@@ -40,7 +42,7 @@ O **Envy Converter** é um programa simples, com interface moderna em tema escur
 | 🪟 Windows 10/11 | `EnvyConverter-win-x64.zip` | Um único `.exe`, **não precisa instalar nada**, nem o .NET. |
 | 📱 Android 8+ | `EnvyConverter-android.apk` | Tablet ou celular. Veja [Android](#-android-tablet-e-celular). |
 
-Os dois ficam em **[Releases](../../releases/latest)**. No Android estão disponíveis PDF → DOCX, DOCX fiel, TXT, PNG e JPG.
+Os dois ficam em **[Releases](../../releases/latest)**. No Android: PDF → DOCX, DOCX fiel, TXT e imagens; imagens → outras imagens, PDF e DOCX (inclusive juntando várias fotos num PDF só).
 
 ### Como baixar e usar (Windows)
 
@@ -63,7 +65,7 @@ O Envy Converter também roda em **tablets e celulares Android 8 ou mais novo**,
 2. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o app que você usou para abrir o APK (o app não vem da Play Store).
 3. Abra o **Envy Converter** e siga os 3 passos da tela:
    1. **Escolha os PDFs** (ou, em outro app, toque em *Compartilhar → Envy Converter*);
-   2. **Escolha o formato**: DOCX, DOCX fiel, TXT, PNG ou JPG;
+   2. **Escolha o formato**: documentos (DOCX, DOCX fiel, PDF, TXT) ou imagens (PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF, TIFF);
    3. Toque em **Converter**.
 4. Os arquivos ficam em **Downloads/EnvyConverter**. Use **Abrir** ou **Compartilhar** ao lado de cada arquivo.
 
@@ -82,7 +84,19 @@ Compilar: `dotnet workload install maui-android` e depois `dotnet publish src/En
 | DOC, RTF, ODT, HTML | PDF, DOCX, DOC, RTF, ODT, TXT, HTML | Word, LibreOffice |
 | TXT | PDF e os demais | Word, Interno (só PDF), LibreOffice |
 | PDF | DOCX, DOC, RTF, ODT, TXT, HTML | Word, LibreOffice |
-| PNG, JPG | PDF | Interno |
+| PDF | Imagens (uma página A4 por imagem; dá para juntar várias) | Interno |
+| DOCX | Imagens (uma por página; dá para juntar várias) | Interno |
+| PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF, TIFF | PDF (uma imagem por página) e imagens | Interno |
+
+Imagens aceitas: PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF, TIFF, HEIC/HEIF, ICO e AVIF (HEIC e AVIF no Windows dependem das extensões gratuitas da Microsoft Store, que já vêm na maioria dos computadores).
+
+Na tela, os formatos ficam em dois grupos — **Documentos** e **Imagens** — e **só os que servem para os arquivos escolhidos ficam clicáveis**. Com várias imagens e PDF/DOCX escolhido, aparece a opção **"Juntar todas as imagens em um arquivo só"**.
+
+**Qualidade das imagens:**
+- Fotos são giradas automaticamente conforme o celular gravou (EXIF), então nada sai de lado.
+- Mesmo formato com outra extensão (ex.: JPG → JPEG/JFIF) é **cópia exata**, sem recomprimir.
+- Formatos sem perda (PNG, BMP, TIFF, GIF de poucas cores) preservam os pixels idênticos.
+- Em formatos sem transparência (JPG, BMP), as áreas transparentes ficam **brancas**, não pretas.
 
 ### Como ele converte (automático)
 
@@ -101,10 +115,22 @@ O programa **não pede permissão de administrador** e não instala nada. Mesmo 
 ### Por que não corrompe arquivos
 
 1. **O original nunca é tocado.** O programa faz uma cópia para uma pasta temporária e só trabalha nela. O original é conferido por hash (SHA-256) antes e depois.
-2. **O resultado é verificado antes de ser entregue.** Cada arquivo gerado é aberto e checado (DOCX pelo Open XML SDK da Microsoft, PDF pelo PdfPig, ODT/DOC/RTF/PNG/JPG pela estrutura do arquivo).
+2. **O resultado é verificado antes de ser entregue.** Cada arquivo gerado é aberto e checado (DOCX pelo Open XML SDK da Microsoft, PDF pelo PdfPig, ODT/DOC/RTF pela estrutura do arquivo). Imagens passam por **duas verificações**: a estrutura (CRC de cada bloco do PNG, marcador final do JPEG, tamanhos declarados do BMP/WEBP, terminador do GIF) e a decodificação completa da imagem — leitores de imagem costumam "abrir" arquivos cortados pela metade, então só abrir não basta.
 3. **Se falhar, tenta outro motor.** No modo Automático, uma conversão com problema é descartada e o próximo motor é usado.
 4. **Nada é sobrescrito.** Se `arquivo.docx` já existir, o novo vira `arquivo (1).docx`.
 5. **Sem arquivo pela metade.** O resultado é gravado com nome temporário e só é renomeado no fim.
+6. **Testado a cada versão.** O GitHub converte imagens entre todos os formatos (mais de 50 verificações, incluindo arquivos corrompidos de propósito), converte arquivos reais num Windows e num emulador de tablet Android antes de publicar.
+
+### Linha de comando (Windows)
+
+Para automatizar, sem abrir a janela:
+
+```bash
+EnvyConverter.exe --converter webp C:\saida foto1.png foto2.jpg
+EnvyConverter.exe --converter pdf C:\saida pagina1.jpg pagina2.jpg --juntar
+```
+
+O resultado de cada arquivo fica em `envy-converter.log`, na pasta de saída.
 
 ### Personalizar as cores
 
@@ -183,7 +209,7 @@ tests/EnvyConverter.Smoke/ teste do motor interno
 
 **Desenvolvido por Bruno Siqueira.** Licença [MIT](LICENSE).
 
-Bibliotecas: [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0) e [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) (MIT).
+Bibliotecas: [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0), [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) (MIT) e [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT). As imagens usam os leitores nativos do sistema (WIC no Windows, o decodificador do Android) e codificadores próprios para BMP, GIF e TIFF.
 
 ---
 
@@ -196,7 +222,9 @@ Bibliotecas: [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0) e [Open X
 - **PDF → editable DOCX** (text, bold, italic, fonts, sizes, indentation, alignment and images)
 - **PDF → faithful DOCX** (each page becomes an image: looks exactly like the PDF, but text is not editable)
 - **PDF → DOC, RTF, ODT, HTML and TXT**
-- **PDF → PNG or JPG** (one image per page, 200 dpi)
+- **PDF → images** PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF or TIFF (one image per page, 200 dpi)
+- **Image → image** between PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF and TIFF (also reads HEIC/HEIF, ICO and AVIF)
+- **Images → PDF or DOCX**, one per file or **all merged into a single file**
 - **DOCX, DOC, RTF, ODT, TXT, HTML → PDF** (and between each other)
 
 | System | Download | Notes |
@@ -204,7 +232,7 @@ Bibliotecas: [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0) e [Open X
 | 🪟 Windows 10/11 | `EnvyConverter-win-x64.zip` | A single `.exe`, **nothing to install**, not even .NET. |
 | 📱 Android 8+ | `EnvyConverter-android.apk` | Tablet or phone. See [Android](#-android-tablet-and-phone). |
 
-Both are on **[Releases](../../releases/latest)**. Android offers PDF → DOCX, faithful DOCX, TXT, PNG and JPG.
+Both are on **[Releases](../../releases/latest)**. Android offers PDF → DOCX, faithful DOCX, TXT and images; images → other images, PDF and DOCX.
 
 ### Download and use (Windows)
 
@@ -225,7 +253,7 @@ Envy Converter also runs on **Android 8+ tablets and phones**, with the same con
 
 1. Download **`EnvyConverter-android.apk`** from [Releases](../../releases/latest), copy it to the tablet and tap it.
 2. If asked, allow **"Install unknown apps"** for the app you used to open the APK (it is not from the Play Store).
-3. Open **Envy Converter** and follow the 3 on-screen steps: pick PDFs (or *Share → Envy Converter* from another app), pick a format (DOCX, faithful DOCX, TXT, PNG, JPG), tap **Converter**.
+3. Open **Envy Converter** and follow the 3 on-screen steps: pick PDFs or images (or *Share → Envy Converter* from another app), pick a format (documents or images), tap **Converter**.
 4. Files are saved to **Downloads/EnvyConverter**; use **Abrir** (*Open*) or **Compartilhar** (*Share*).
 
 The layout adapts: **landscape** shows two columns, **portrait** a single column with the Convert button pinned at the bottom. No special permissions are requested.
@@ -241,7 +269,10 @@ Build: `dotnet workload install maui-android`, then `dotnet publish src/EnvyConv
 | DOC, RTF, ODT, HTML | PDF, DOCX, DOC, RTF, ODT, TXT, HTML | Word, LibreOffice |
 | TXT | PDF and the others | Word, Built-in (PDF only), LibreOffice |
 | PDF | DOCX, DOC, RTF, ODT, TXT, HTML | Word, LibreOffice |
-| PNG, JPG | PDF | Built-in |
+| PDF / DOCX | Images (one per page; can merge many) | Built-in |
+| PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF, TIFF | PDF (one image per page) and images | Built-in |
+
+Formats are grouped into **Documents** and **Images**, and **only the ones that apply to the selected files are clickable**. Photos are auto-rotated (EXIF), same-format renames (JPG → JFIF) are byte-exact copies, lossless formats keep identical pixels, and transparency becomes white (not black) in JPG/BMP.
 
 ### How it converts (automatic)
 
@@ -260,7 +291,7 @@ The app **never asks for administrator rights** and installs nothing. Windows Sm
 ### Why files don't get corrupted
 
 1. **The original is never touched.** Work happens on a temp copy; the original's SHA-256 is checked before and after.
-2. **Output is verified before delivery.** Every generated file is opened and checked (DOCX via Microsoft's Open XML SDK, PDF via PdfPig, ODT/DOC/RTF/PNG/JPG by file structure).
+2. **Output is verified before delivery.** Every generated file is opened and checked (DOCX via Microsoft's Open XML SDK, PDF via PdfPig, ODT/DOC/RTF by file structure). Images get a structural check (PNG chunk CRCs, JPEG end marker, BMP/WEBP declared sizes, GIF trailer) plus a full decode, because image readers happily "open" truncated files.
 3. **Automatic fallback.** In Automatic mode a failed conversion is discarded and the next engine is tried.
 4. **Nothing is overwritten.** If `file.docx` exists, the new one becomes `file (1).docx`.
 5. **No half-written files.** Output is written under a temporary name and renamed at the end.
@@ -301,4 +332,4 @@ On every push, GitHub Actions builds on Windows, launches the app to make sure t
 
 **Developed by Bruno Siqueira.** [MIT](LICENSE) license.
 
-Libraries: [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0) and [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) (MIT).
+Libraries: [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0), [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) (MIT) and [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT). Images use the system's native codecs (WIC on Windows, Android's decoder) plus built-in BMP, GIF and TIFF encoders.

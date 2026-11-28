@@ -10,6 +10,16 @@ permissions:
   contents: write
 
 jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Testes de conversão de imagem (todos os formatos e arquivos corrompidos)
+        run: dotnet run --project tests/EnvyConverter.Smoke -c Release -- imagens saida-testes
+
   windows:
     runs-on: windows-latest
     steps:
@@ -33,6 +43,53 @@ jobs:
           if ($p.HasExited) { throw "O programa fechou ao iniciar (código $($p.ExitCode))." }
           Stop-Process -Id $p.Id -Force
           Write-Host "Interface iniciou corretamente."
+
+      - name: Conversões reais no Windows (linha de comando)
+        shell: pwsh
+        run: |
+          pip install fpdf2 pillow
+          python .github/scripts/amostra_pdf.py amostra.pdf
+          $exe = "publish/EnvyConverter.exe"
+          $out = "saida-windows"
+          $casos = @(
+            @("webp", "amostra.png"), @("jpg", "amostra.png"), @("jfif", "amostra.jpg"), @("bmp", "amostra.png"),
+            @("gif", "amostra.png"), @("tiff", "amostra.jpg"), @("png", "amostra.jpg"), @("pdf", "amostra.png"),
+            @("docx", "amostra.jpg"), @("png", "amostra.pdf"), @("jpg", "amostra.pdf"), @("docx", "amostra.pdf")
+          )
+          $falhas = 0
+          foreach ($c in $casos) {
+            $p = Start-Process -FilePath $exe -ArgumentList "--converter", $c[0], $out, $c[1] -Wait -PassThru
+            if ($p.ExitCode -ne 0) { $falhas++; Write-Host "::error::Falhou: $($c[1]) -> $($c[0])" }
+          }
+          $p = Start-Process -FilePath $exe -ArgumentList "--converter", "pdf", $out, "amostra.png", "amostra.jpg", "--juntar" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { $falhas++; Write-Host "::error::Falhou: juntar imagens em PDF" }
+          Get-Content "$out/envy-converter.log"
+          Get-ChildItem -Recurse $out | Select-Object FullName, Length | Format-Table -AutoSize
+          if ($falhas -gt 0) { throw "$falhas conversão(ões) falharam no Windows." }
+
+      - name: Print da janela com imagens escolhidas
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/EnvyConverter.exe -ArgumentList "amostra.png", "amostra.jpg" -PassThru
+          Start-Sleep -Seconds 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force prints | Out-Null
+          $bmp.Save("prints/windows.png")
+          Stop-Process -Id $p.Id -Force
+
+      - name: Guardar print no branch prints
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          cd prints
+          git init -q -b prints
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Print do Windows de ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" prints
 
       - name: Empacotar
         shell: pwsh
@@ -69,6 +126,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --depth 1 origin android-assinado || { echo "Sem APK assinado ainda."; exit 0; }
+          # Só anexa o APK assinado da MESMA versão (ex.: VERSAO.txt = v1.3.0).
+          apkVersion=$(git show origin/android-assinado:VERSAO.txt 2>/dev/null | tr -d '\r\n ')
+          if [ "$apkVersion" != "$VERSION" ]; then echo "APK assinado é da versão '$apkVersion', não $VERSION. Não anexado."; exit 0; fi
           git show origin/android-assinado:EnvyConverter.apk > EnvyConverter-android.apk
           unzip -tq EnvyConverter-android.apk
           gh release upload "$VERSION" EnvyConverter-android.apk --clobber
@@ -115,8 +175,8 @@ jobs:
           name: EnvyConverter-android
           path: EnvyConverter.apk
 
-      - name: Gerar PDF de exemplo
-        run: pip install fpdf2 && python .github/scripts/amostra_pdf.py amostra.pdf
+      - name: Gerar PDF e imagens de exemplo
+        run: pip install fpdf2 pillow && python .github/scripts/amostra_pdf.py amostra.pdf
 
       - name: Liberar KVM para o emulador
         run: |

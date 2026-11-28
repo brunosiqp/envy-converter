@@ -15,3 +15,10 @@ pdf.add_page()
 pdf.set_font("Helvetica", "B", 13)
 pdf.cell(0, 10, "Segunda pagina", new_x="LMARGIN", new_y="NEXT")
 pdf.output(sys.argv[1])
+
+# Imagem de exemplo (PNG com transparência) para os testes de imagem.
+from PIL import Image, ImageDraw
+img = Image.new("RGBA", (480, 320), (0, 0, 0, 0))
+ImageDraw.Draw(img).rounded_rectangle([40, 40, 440, 280], radius=40, fill=(45, 184, 207, 255))
+img.save(sys.argv[1].replace(".pdf", ".png"))
+img.convert("RGB").save(sys.argv[1].replace(".pdf", ".jpg"), quality=90)

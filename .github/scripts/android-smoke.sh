@@ -10,7 +10,7 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   local bounds
-  bounds=$(adb shell cat /sdcard/ui.xml | grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  bounds=$(adb shell cat /sdcard/ui.xml | grep -oE "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
   [ -n "$bounds" ] || { echo "Botão '$1' não encontrado"; return 1; }
   read -r x1 y1 x2 y2 <<< "$bounds"
   adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
@@ -34,7 +34,7 @@ shot 1-abertura
 adb shell pidof "$PKG" >/dev/null || { echo "::error::O app fechou ao abrir"; adb logcat -d | grep -iE "fatal|exception|crash" | tail -40; exit 1; }
 
 dismiss
-if tap_text "Converter"; then
+if tap_text "Converter[^\"]*"; then
   sleep 30
   dismiss
   shot 2-convertido
@@ -49,6 +49,30 @@ if tap_text "Converter"; then
 else
   echo "::warning::Não foi possível tocar em Converter (o PDF de exemplo não chegou ao app?)."
 fi
+# Imagem: compartilha um PNG com o app, escolhe WEBP e converte.
+tap_text "Limpar" || true
+sleep 2
+adb push amostra.png /data/local/tmp/amostra.png
+adb shell chmod 644 /data/local/tmp/amostra.png
+adb shell am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM file:///data/local/tmp/amostra.png -n "$ACTIVITY"
+sleep 10
+dismiss
+shot 4-imagem-escolhida
+if tap_text "WEBP" && sleep 2 && tap_text "Converter[^\"]*"; then
+  sleep 20
+  dismiss
+  shot 5-imagem-convertida
+  if adb shell ls /sdcard/Download/EnvyConverter/ | grep -q "amostra.webp"; then
+    adb pull /sdcard/Download/EnvyConverter/amostra.webp "$OUT/amostra.webp"
+    head -c 12 "$OUT/amostra.webp" | grep -q "WEBP" && echo "Conversão de imagem no emulador OK."
+  else
+    echo "::warning::WEBP não encontrado em Downloads (veja as capturas)."
+  fi
+else
+  echo "::warning::Não foi possível escolher WEBP/Converter para a imagem."
+fi
+adb shell ls -la /sdcard/Download/EnvyConverter/ > "$OUT/downloads.txt" || true
+
 # Gira o tablet para retrato e registra o layout de uma coluna.
 adb shell settings put system accelerometer_rotation 0 || true
 adb shell settings put system user_rotation 1 || true
