@@ -5,7 +5,7 @@ namespace EnvyConverter.Conversion;
 
 /// <summary>
 /// Motor próprio, sem depender de nenhum programa instalado.
-/// PDF → DOCX editável, DOCX fiel (páginas como imagem), TXT, PNG e JPG.
+/// PDF → DOCX editável, DOCX fiel, TXT e imagens; imagem → imagem, PDF e DOCX.
 /// </summary>
 public sealed class BuiltInEngine : IConversionEngine
 {
@@ -15,12 +15,52 @@ public sealed class BuiltInEngine : IConversionEngine
 
     public bool IsAvailable => true;
 
-    public bool Supports(string inputExtension, OutputFormat format) =>
-        inputExtension == ".pdf" &&
-        format is OutputFormat.Docx or OutputFormat.DocxFiel or OutputFormat.Txt or OutputFormat.Png or OutputFormat.Jpg;
+    public bool Supports(string inputExtension, OutputFormat format)
+    {
+        if (OutputFormats.IsPdf(inputExtension))
+            return format is OutputFormat.Docx or OutputFormat.DocxFiel or OutputFormat.Txt || OutputFormats.IsImage(format);
+        if (OutputFormats.IsImageInput(inputExtension))
+            return format is OutputFormat.Pdf or OutputFormat.Docx || OutputFormats.IsImage(format);
+        return false;
+    }
 
     public async Task<IReadOnlyList<string>> ConvertAsync(string input, string outputBase, OutputFormat format, CancellationToken ct)
     {
+        var ext = Path.GetExtension(input).ToLowerInvariant();
+
+        if (OutputFormats.IsImageInput(ext))
+        {
+            await Task.Run(() =>
+            {
+                if (format == OutputFormat.Pdf) ImageConverter.ToPdf(new[] { input }, outputBase);
+                else if (format == OutputFormat.Docx) ImageConverter.ToDocx(new[] { input }, outputBase);
+                else ImageConverter.Convert(input, outputBase, format);
+            }, ct);
+            return new[] { outputBase };
+        }
+
+        if (OutputFormats.IsImage(format))
+        {
+            var pages = await PdfRenderer.RenderAsync(input, ImageDpi, jpeg: false, ct);
+            Directory.CreateDirectory(outputBase);
+            var files = new List<string>();
+            int digits = Math.Max(2, pages.Count.ToString().Length);
+            for (int i = 0; i < pages.Count; i++)
+            {
+                var file = Path.Combine(outputBase, $"pagina-{(i + 1).ToString().PadLeft(digits, '0')}{OutputFormats.Extension(format)}");
+                var pagePng = Path.Combine(outputBase, $"pagina-{i + 1}.tmp.png");
+                await File.WriteAllBytesAsync(pagePng, pages[i].Data, ct);
+                if (format == OutputFormat.Png) File.Move(pagePng, file);
+                else
+                {
+                    await Task.Run(() => ImageConverter.ConvertPngFile(pagePng, file, format), ct);
+                    File.Delete(pagePng);
+                }
+                files.Add(file);
+            }
+            return files;
+        }
+
         switch (format)
         {
             case OutputFormat.Docx:
@@ -53,23 +93,6 @@ public sealed class BuiltInEngine : IConversionEngine
                 }
                 await File.WriteAllTextAsync(outputBase, text.ToString(), new UTF8Encoding(true), ct);
                 return new[] { outputBase };
-            }
-
-            case OutputFormat.Png:
-            case OutputFormat.Jpg:
-            {
-                bool jpeg = format == OutputFormat.Jpg;
-                var pages = await PdfRenderer.RenderAsync(input, ImageDpi, jpeg, ct);
-                Directory.CreateDirectory(outputBase);
-                var files = new List<string>();
-                int digits = Math.Max(2, pages.Count.ToString().Length);
-                for (int i = 0; i < pages.Count; i++)
-                {
-                    var file = Path.Combine(outputBase, $"pagina-{(i + 1).ToString().PadLeft(digits, '0')}{OutputFormats.Extension(format)}");
-                    await File.WriteAllBytesAsync(file, pages[i].Data, ct);
-                    files.Add(file);
-                }
-                return files;
             }
 
             default:
