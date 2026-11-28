@@ -60,7 +60,9 @@
                         <TextBlock Text="Arraste os arquivos aqui ou clique para escolher" FontSize="15" FontWeight="SemiBold"
                                    Margin="0,12,0,2" HorizontalAlignment="Center" />
                         <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center"
-                                   Text="PDF, DOCX, DOC, RTF, ODT, TXT e HTML" />
+                                   Text="PDF e documentos (DOCX, DOC, RTF, ODT, TXT, HTML)" />
+                        <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center"
+                                   Text="Imagens (PNG, JPG, JPEG, JFIF, WEBP, BMP, GIF, TIFF, HEIC)" />
                     </StackPanel>
                 </Grid>
 
@@ -112,7 +114,7 @@
                                                             Content="Abrir" Click="OnOpenOutput" Tag="{Binding}"
                                                             Visibility="{Binding OpenVisibility}" />
                                                     <Button Style="{StaticResource GhostButton}" Margin="6,0,0,0" Padding="8,4" FontSize="12"
-                                                            Content="&#xE711;" FontFamily="Segoe MDL2 Assets" ToolTip="Remover da lista"
+                                                            Content="✕" ToolTip="Remover da lista"
                                                             Click="OnRemove" Tag="{Binding}" />
                                                 </StackPanel>
                                             </Grid>

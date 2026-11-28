@@ -72,6 +72,9 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         NativeTitleBar.Apply(this);
+        // Telas pequenas (notebooks 1366x768): abre maximizado para nada ficar cortado.
+        if (SystemParameters.WorkArea.Width < Width + 40 || SystemParameters.WorkArea.Height < Height + 40)
+            WindowState = WindowState.Maximized;
     }
 
     private void AddFiles(IEnumerable<string> paths)

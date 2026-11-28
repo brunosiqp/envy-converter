@@ -127,7 +127,7 @@ jobs:
         run: |
           git fetch --depth 1 origin android-assinado || { echo "Sem APK assinado ainda."; exit 0; }
           # Só anexa o APK assinado da MESMA versão (ex.: VERSAO.txt = v1.3.0).
-          apkVersion=$(git show origin/android-assinado:VERSAO.txt 2>/dev/null | tr -d '\r\n ')
+          apkVersion=$( (git show origin/android-assinado:VERSAO.txt 2>/dev/null || true) | tr -d '\r\n ')
           if [ "$apkVersion" != "$VERSION" ]; then echo "APK assinado é da versão '$apkVersion', não $VERSION. Não anexado."; exit 0; fi
           git show origin/android-assinado:EnvyConverter.apk > EnvyConverter-android.apk
           unzip -tq EnvyConverter-android.apk
