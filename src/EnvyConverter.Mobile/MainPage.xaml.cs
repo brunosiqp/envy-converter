@@ -4,6 +4,7 @@ using Microsoft.Maui.ApplicationModel.DataTransfer;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Storage;
+using Microsoft.Maui.Devices;
 using System.Collections.ObjectModel;
 using EnvyConverter.Conversion;
 using EnvyConverter.Mobile.Services;
@@ -22,10 +23,12 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         BindingContext = this;
-        Files.CollectionChanged += (_, _) => RefreshState();
+        Files.CollectionChanged += (_, _) => UpdateAvailableFormats();
 
-        foreach (var format in MobileConverter.Formats)
-            FormatChips.Children.Add(CreateChip(format));
+        foreach (var format in MobileConverter.DocumentFormats)
+            DocChips.Children.Add(CreateChip(format));
+        foreach (var format in MobileConverter.ImageFormats)
+            ImageChips.Children.Add(CreateChip(format));
         SelectFormat(OutputFormat.Docx);
 
         IncomingFiles.Received += files => MainThread.BeginInvokeOnMainThread(() => AddFiles(files));
@@ -44,10 +47,29 @@ public partial class MainPage : ContentPage
             Content = new Label { Text = MobileConverter.Label(format), FontSize = 14 },
         };
         var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => { if (!_busy) SelectFormat(format); };
+        tap.Tapped += (_, _) => { if (!_busy && IsAvailable(format)) SelectFormat(format); };
         chip.GestureRecognizers.Add(tap);
         _chips[format] = chip;
         return chip;
+    }
+
+    /// <summary>Só os formatos que servem para TODOS os arquivos escolhidos ficam ativos.</summary>
+    private bool IsAvailable(OutputFormat format) =>
+        Files.Count == 0 || Files.All(f => MobileConverter.CanConvert(f.Name, format));
+
+    private bool AllImages => Files.Count > 0 && Files.All(f => OutputFormats.IsImageInput(System.IO.Path.GetExtension(f.Name)));
+
+    private void UpdateAvailableFormats()
+    {
+        if (!IsAvailable(_format))
+        {
+            var preferred = AllImages ? OutputFormat.Pdf : OutputFormat.Docx;
+            SelectFormat(IsAvailable(preferred) ? preferred : _chips.Keys.FirstOrDefault(IsAvailable, OutputFormat.Docx));
+        }
+        else
+        {
+            SelectFormat(_format);
+        }
     }
 
     private void SelectFormat(OutputFormat format)
@@ -56,14 +78,22 @@ public partial class MainPage : ContentPage
         foreach (var (key, chip) in _chips)
         {
             bool selected = key == format;
+            chip.Opacity = IsAvailable(key) ? 1 : 0.3;
             var label = (Label)chip.Content!;
             chip.Background = selected ? (Brush)Application.Current!.Resources["AccentGradient"] : new SolidColorBrush(Color.FromArgb("#212A34"));
             chip.Stroke = selected ? Colors.Transparent : Color.FromArgb("#2C3740");
             label.TextColor = selected ? Colors.White : Color.FromArgb("#E6EDF3");
             label.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
         }
-        FormatHint.Text = MobileConverter.Description(format);
+        bool someUnavailable = _chips.Keys.Any(k => !IsAvailable(k));
+        FormatHint.Text = MobileConverter.Description(format) +
+                          (someUnavailable ? "\nFormatos apagados não servem para os arquivos escolhidos." : "");
+        RefreshState();
     }
+
+    private bool MergeApplies => AllImages && Files.Count > 1 && _format is OutputFormat.Pdf or OutputFormat.Docx;
+
+    private void OnMergeToggled(object? sender, ToggledEventArgs e) => RefreshState();
 
     private void AddFiles(IEnumerable<(string Name, string Path, long Size)> files)
     {
@@ -121,14 +151,20 @@ public partial class MainPage : ContentPage
 
     private void RefreshState()
     {
-        FilesHeader.Text = Files.Count == 0 ? "Escolha os PDFs" : $"PDFs escolhidos ({Files.Count})";
-        PickTitle.Text = Files.Count == 0 ? "Toque aqui para escolher" : "Adicionar mais PDFs";
+        if (FilesHeader is null) return; // ainda montando a tela
+        FilesHeader.Text = Files.Count == 0 ? "Escolha os arquivos" : $"Arquivos escolhidos ({Files.Count})";
+        PickTitle.Text = Files.Count == 0 ? "Toque aqui para escolher" : "Adicionar mais arquivos";
+        MergeRow.IsVisible = MergeApplies;
         if (!_busy && Files.All(f => f.Status == FileStatus.Waiting))
-            ProgressText.Text = Files.Count == 0 ? "Escolha os PDFs para começar." : $"Tudo pronto. Toque em Converter.";
+            ProgressText.Text = Files.Count == 0 ? "Escolha os arquivos para começar." : $"Tudo pronto. Toque em Converter.";
         ClearButton.IsEnabled = !_busy && Files.Count > 0;
-        ConvertButton.IsEnabled = !_busy && Files.Count > 0;
+        ConvertButton.IsEnabled = !_busy && Files.Count > 0 && IsAvailable(_format);
         ConvertButton.Opacity = ConvertButton.IsEnabled ? 1 : 0.4;
-        ConvertButton.Text = _busy ? "Convertendo…" : Files.Count > 1 ? $"Converter {Files.Count} arquivos" : "Converter";
+        var label = MobileConverter.Label(_format);
+        ConvertButton.Text = _busy ? "Convertendo…"
+            : MergeApplies && MergeSwitch.IsToggled ? $"Juntar {Files.Count} imagens em {label}"
+            : Files.Count > 1 ? $"Converter {Files.Count} para {label}"
+            : $"Converter para {label}";
     }
 
     private async void OnPickFiles(object? sender, TappedEventArgs e)
@@ -138,8 +174,11 @@ public partial class MainPage : ContentPage
         {
             var picked = await FilePicker.Default.PickMultipleAsync(new PickOptions
             {
-                PickerTitle = "Escolha os PDFs",
-                FileTypes = FilePickerFileType.Pdf,
+                PickerTitle = "Escolha PDFs ou imagens",
+                FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                {
+                    [DevicePlatform.Android] = new[] { "application/pdf", "image/*" },
+                }),
             });
             if (picked is null) return;
 
@@ -168,9 +207,35 @@ public partial class MainPage : ContentPage
         var queue = Files.ToList();
         int ok = 0, failed = 0;
         string? savedTo = null;
+        bool merge = MergeApplies && MergeSwitch.IsToggled;
         _busy = true;
         RefreshState();
         Progress.Progress = 0;
+
+        if (merge)
+        {
+            ProgressText.Text = $"Juntando {queue.Count} imagens…";
+            queue.ForEach(i => i.Status = FileStatus.Working);
+            try
+            {
+                var outputs = await MobileConverter.ConvertMergedAsync(queue.Select(i => (i.LocalCopy, i.Name)).ToList(), _format, CancellationToken.None);
+                savedTo = await Task.Run(() => DownloadsSaver.Save(outputs));
+                foreach (var item in queue)
+                {
+                    item.Outputs = outputs;
+                    item.Detail = $"Junto em {savedTo}/{System.IO.Path.GetFileName(outputs[0])}  ·  verificado ✓";
+                    item.Status = FileStatus.Done;
+                }
+                ok = queue.Count;
+            }
+            catch (Exception ex)
+            {
+                foreach (var item in queue) { item.Detail = ex.Message; item.Status = FileStatus.Failed; }
+                failed = queue.Count;
+            }
+            Progress.Progress = 1;
+            queue.Clear(); // já tratado
+        }
 
         for (int i = 0; i < queue.Count; i++)
         {

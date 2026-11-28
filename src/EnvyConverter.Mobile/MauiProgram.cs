@@ -12,6 +12,7 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        EnvyConverter.Conversion.ImageConverter.Codec = new Services.AndroidImageCodec();
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
         return builder.Build();

@@ -25,6 +25,8 @@ public sealed class FileItem : INotifyPropertyChanged
 
     public string Name { get; }
 
+    public string Extension => System.IO.Path.GetExtension(Name).TrimStart('.').ToUpperInvariant() is { Length: > 0 and <= 4 } e ? e : "ARQ";
+
     /// <summary>Cópia do PDF no cache do app. O arquivo original nunca é aberto para escrita.</summary>
     public string LocalCopy { get; }
 

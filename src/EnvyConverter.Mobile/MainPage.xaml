@@ -33,7 +33,7 @@
             </HorizontalStackLayout>
             <Border Grid.Column="1" BackgroundColor="{StaticResource SurfaceHigh}" StrokeThickness="0"
                     StrokeShape="RoundRectangle 8" Padding="10,4" VerticalOptions="Center">
-                <Label Text="PDF → Word" FontSize="12" TextColor="{StaticResource Lime}" FontAttributes="Bold" />
+                <Label Text="PDF · Word · Imagens" FontSize="12" TextColor="{StaticResource Lime}" FontAttributes="Bold" />
             </Border>
         </Grid>
 
@@ -44,7 +44,7 @@
                 <VerticalStackLayout x:Name="MainStack" Padding="20,20,20,24" Spacing="18">
 
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="Converta seus PDFs em 3 passos" FontSize="24" FontAttributes="Bold" />
+                        <Label Text="Converta PDFs e imagens em 3 passos" FontSize="24" FontAttributes="Bold" />
                         <Label Style="{StaticResource MutedLabel}" FontSize="14"
                                Text="O arquivo original nunca é alterado. Tudo é conferido antes de salvar." />
                     </VerticalStackLayout>
@@ -56,7 +56,7 @@
                                 <Border Style="{StaticResource StepNumber}">
                                     <Label Text="1" TextColor="White" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
                                 </Border>
-                                <Label Grid.Column="1" x:Name="FilesHeader" Text="Escolha os PDFs" Style="{StaticResource StepTitle}" />
+                                <Label Grid.Column="1" x:Name="FilesHeader" Text="Escolha os arquivos" Style="{StaticResource StepTitle}" />
                                 <Button Grid.Column="2" x:Name="ClearButton" Text="Limpar" Style="{StaticResource Ghost}" Clicked="OnClear" />
                             </Grid>
 
@@ -72,6 +72,8 @@
                                     </Border>
                                     <Label x:Name="PickTitle" Text="Toque aqui para escolher" FontSize="17" FontAttributes="Bold" HorizontalOptions="Center" />
                                     <Label Style="{StaticResource MutedLabel}" HorizontalOptions="Center" HorizontalTextAlignment="Center"
+                                           Text="PDFs e imagens (PNG, JPG, JFIF, WEBP, HEIC, GIF, BMP…)" />
+                                    <Label Style="{StaticResource MutedLabel}" HorizontalOptions="Center" HorizontalTextAlignment="Center"
                                            Text="Ou, em outro app, toque em Compartilhar → Envy Converter" />
                                 </VerticalStackLayout>
                             </Border>
@@ -84,7 +86,7 @@
                                             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="10">
                                                 <Border BackgroundColor="{StaticResource Bg}" StrokeThickness="0" StrokeShape="RoundRectangle 8"
                                                         WidthRequest="48" HeightRequest="34" VerticalOptions="Center">
-                                                    <Label Text="PDF" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource Lime}"
+                                                    <Label Text="{Binding Extension}" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource Lime}"
                                                            HorizontalOptions="Center" VerticalOptions="Center" />
                                                 </Border>
                                                 <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
@@ -117,8 +119,16 @@
                                 </Border>
                                 <Label Text="Escolha o formato" Style="{StaticResource StepTitle}" />
                             </HorizontalStackLayout>
-                            <FlexLayout x:Name="FormatChips" Wrap="Wrap" JustifyContent="Start" />
+                            <Label Text="DOCUMENTOS" Style="{StaticResource Section}" />
+                            <FlexLayout x:Name="DocChips" Wrap="Wrap" JustifyContent="Start" />
+                            <Label Text="IMAGENS" Style="{StaticResource Section}" />
+                            <FlexLayout x:Name="ImageChips" Wrap="Wrap" JustifyContent="Start" />
                             <Label x:Name="FormatHint" Style="{StaticResource MutedLabel}" />
+                            <Grid x:Name="MergeRow" ColumnDefinitions="*,Auto" IsVisible="False">
+                                <Label Text="Juntar todas as imagens em um arquivo só" FontSize="15" VerticalOptions="Center" />
+                                <Switch x:Name="MergeSwitch" Grid.Column="1" IsToggled="True" OnColor="{StaticResource Accent}"
+                                        ThumbColor="White" Toggled="OnMergeToggled" />
+                            </Grid>
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
@@ -136,7 +146,7 @@
                         <Border Style="{StaticResource StepNumber}">
                             <Label Text="3" TextColor="White" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
-                        <Label Grid.Column="1" x:Name="ProgressText" Text="Escolha os PDFs para começar." Style="{StaticResource MutedLabel}"
+                        <Label Grid.Column="1" x:Name="ProgressText" Text="Escolha os arquivos para começar." Style="{StaticResource MutedLabel}"
                                FontSize="14" VerticalOptions="Center" />
                     </Grid>
                     <ProgressBar x:Name="Progress" Progress="0" ProgressColor="{StaticResource Accent}" />

@@ -12,8 +12,8 @@
 
     <ApplicationTitle>Envy Converter</ApplicationTitle>
     <ApplicationId>com.brunosiqueira.envyconverter</ApplicationId>
-    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>1.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
     <Authors>Bruno Siqueira</Authors>
     <Company>Bruno Siqueira</Company>
     <Copyright>Desenvolvido por Bruno Siqueira</Copyright>
@@ -46,6 +46,9 @@
     <Compile Include="..\EnvyConverter\Conversion\PdfLayout.cs" Link="Conversion\PdfLayout.cs" />
     <Compile Include="..\EnvyConverter\Conversion\DocxWriter.cs" Link="Conversion\DocxWriter.cs" />
     <Compile Include="..\EnvyConverter\Conversion\OutputValidator.cs" Link="Conversion\OutputValidator.cs" />
+    <Compile Include="..\EnvyConverter\Conversion\ImageConverter.cs" Link="Conversion\ImageConverter.cs" />
+    <Compile Include="..\EnvyConverter\Conversion\RasterImage.cs" Link="Conversion\RasterImage.cs" />
+    <Compile Include="..\EnvyConverter\Conversion\ManagedImageCodecs.cs" Link="Conversion\ManagedImageCodecs.cs" />
   </ItemGroup>
 
 </Project>

@@ -63,7 +63,13 @@ public static class IncomingFiles
         {
             // Alguns apps não informam o nome; fica o nome do caminho.
         }
-        if (!name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) name += ".pdf";
+        // Sem extensão conhecida no nome: deduz pelo tipo informado pelo outro app.
+        if (!EnvyConverter.Conversion.OutputFormats.SupportedInputs.Contains(System.IO.Path.GetExtension(name).ToLowerInvariant()))
+        {
+            var mime = resolver.GetType(uri) ?? "application/pdf";
+            var ext = Android.Webkit.MimeTypeMap.Singleton?.GetExtensionFromMimeType(mime);
+            name += "." + (string.IsNullOrEmpty(ext) ? "pdf" : ext);
+        }
 
         var dir = System.IO.Path.Combine(FileSystem.CacheDirectory, "entrada", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
