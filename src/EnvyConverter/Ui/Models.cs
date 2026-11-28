@@ -6,12 +6,27 @@ using System.Windows.Media;
 
 namespace EnvyConverter.Ui;
 
-public sealed class ChipOption<T>
+public sealed class ChipOption<T> : INotifyPropertyChanged
 {
+    private bool _isAvailable = true;
+
     public required string Label { get; init; }
     public required string Description { get; init; }
     public required T Value { get; init; }
-    public bool IsAvailable { get; init; } = true;
+
+    /// <summary>Falso quando o formato não se aplica aos arquivos escolhidos (o chip fica apagado).</summary>
+    public bool IsAvailable
+    {
+        get => _isAvailable;
+        set
+        {
+            if (_isAvailable == value) return;
+            _isAvailable = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAvailable)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 public enum FileStatus { Waiting, Working, Done, Failed }
